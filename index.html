@@ -1,0 +1,94 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17121f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><title>مافيا العائلة</title>
+<style>
+body{margin:0;background:#17121f;color:#f1e9dc;font:18px/1.7 "Noto Naskh Arabic",Tahoma,sans-serif}
+main{max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px;animation:f .3s}@keyframes f{from{opacity:0}}
+h1{color:#d9ad5b;font-size:2.4rem;text-align:center}h2{color:#d9ad5b}
+button,textarea,select{font:inherit;width:100%;box-sizing:border-box;margin:6px 0;padding:12px;border-radius:12px;border:1px solid #5a4772;background:#2a2138;color:inherit}
+button.go{background:#8e2436;border-color:#d9ad5b;font-weight:bold}button:disabled{opacity:.4}
+.card{border:2px solid #d9ad5b;border-radius:18px;padding:22px;text-align:center;background:#221a2f;margin:12px 0}
+.say{background:#221a2f;border-radius:12px;padding:8px 12px;margin:8px 0}label{display:block;margin:8px 0}
+.bar{height:6px;background:#d9ad5b;animation:t 45s linear forwards}@keyframes t{to{width:0}}
+</style><main id="app"></main>
+<script>
+const R={m:['🔪 المافيا','اختاروا ضحية كل ليلة.'],c:['🧑 المواطن','اكشف المافيا بالنقاش والتصويت.'],d:['⚕️ الطبيب','أنقذ لاعباً كل ليلة، ولا تكرر نفس اللاعب ليلتين.'],t:['🔎 المحقق','اعرف هل اللاعب من المافيا أم لا.'],g:['🛡️ الحارس','احمِ غيرك. إن هوجم تموت بدلاً عنه.'],s:['🔮 العرّاف','اكشف الدور الدقيق للاعب، مرتين فقط في اللعبة.']};
+const BOTS='سالم,نورة,فهد,ليلى,ماجد,هدى,زياد,ريم,طارق,سلمى,بدر,دانة,أنس,جود'.split(',');
+const STYLE=[{n:'متحمس',w:3,a:['{x} هو المافيا، أنا متأكد!','صوّتوا على {x} قبل أن نندم!']},{n:'هادئ',w:1,a:['بهدوء… تصرفات {x} تثير الشك.','أميل إلى أن {x} يخفي شيئاً.']},{n:'حذر',w:2,a:['لست متأكداً، لكني أراقب {x}.','ربما {x}، أريد سماع دفاعه.']},{n:'مرح',w:4,a:['ابتسامة {x} مريبة جداً 😄','{x} ساكت كقط سرق السمكة!']}];
+const DEF=['أنا بريء، ابحثوا في مكان آخر.','من يتهمني يريد تشتيتكم.','أنا مع العائلة، صدقوني.','ليس عندي ما أخفيه.','راقبوا من يصوّت بسرعة.'];
+const $=document.getElementById('app'),store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let cfg=store.get('mfcfg')||{names:'أحمد\nسارة\nخالد',bots:3,maf:1,d:true,t:true,g:false,s:false,snd:true},S={p:'home'},ac;
+const rnd=a=>a[Math.random()*a.length|0],shuf=a=>{for(let i=a.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const P=i=>S.pl[i],N=i=>esc(P(i).n),alive=()=>S.pl.map((p,i)=>i).filter(i=>P(i).a),humans=()=>alive().filter(i=>!P(i).b);
+const btn=(a,t,c='',off)=>`<button data-a="${a}" class="${c}" ${off?'disabled':''}>${t}</button>`;
+function beep(f){if(!cfg.snd)return;try{ac=ac||new AudioContext();let o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.5);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.5)}catch(e){}}
+const names=()=>cfg.names.split('\n').map(s=>s.trim()).filter(Boolean);
+function problem(){let h=names(),n=h.length+cfg.bots,sp=['d','t','g','s'].filter(k=>cfg[k]).length;
+ if(!h.length)return'أدخل اسم لاعب حقيقي واحد على الأقل';if(new Set(h).size<h.length)return'يوجد اسم مكرر';
+ if(n<4||n>15)return`العدد الحالي ${n}، والمطلوب من 4 إلى 15`;if(cfg.maf>Math.max(1,(n-1)/3|0))return'عدد المافيا كبير على هذا العدد';
+ if(cfg.maf+sp>n)return'الأدوار المختارة أكثر من اللاعبين';return''}
+function start(){let h=names(),all=[...h.map(n=>({n,b:false})),...shuf(BOTS.filter(x=>!h.includes(x))).slice(0,cfg.bots).map(n=>({n,b:true,y:Math.random()*4|0}))];
+ let roles=Array(cfg.maf).fill('m');['d','t','g','s'].forEach(k=>cfg[k]&&roles.push(k));while(roles.length<all.length)roles.push('c');shuf(roles);
+ S={p:'deal',pl:shuf(all).map((p,i)=>({...p,r:roles[i],a:true,k:{},u:0,last:null})),sus:all.map(()=>0),day:0,i:0,show:false};S.q=humans()}
+function win(){let a=alive(),m=a.filter(i=>P(i).r=='m').length;return !m?'المواطنون':m>=a.length-m?'المافيا':''}
+function targets(i){let r=P(i).r;return alive().filter(j=>r=='m'?P(j).r!='m':r=='d'?j!==P(i).last:r=='g'?j!==i&&j!==P(i).last:j!==i)}
+const usable=i=>P(i).r!='s'||P(i).u<2;
+/* البوت يقرأ الشك العلني وما عرفه بنفسه فقط */
+function pick(i,list){let p=P(i);return list.map(j=>{let k=p.k[j],v=S.sus[j]+Math.random()*3;
+ if(k)v+=(k=='m')?20:-20;if(p.r=='m'&&P(j).r=='m')v-=50;return[v,j]}).sort((a,b)=>b[0]-a[0])[0][1]}
+function act(i,t){let p=P(i),r=p.r;if(r=='m')S.night.m.push({t,b:p.b});if(r=='d')S.night.d=t;if(r=='g')S.night.g={t,by:i};if(r=='d'||r=='g')p.last=t;
+ if(r=='t'){p.k[t]=P(t).r=='m'?'m':'ok';return`${N(t)} ${P(t).r=='m'?'من المافيا!':'ليس من المافيا.'}`}
+ if(r=='s'){p.u++;p.k[t]=P(t).r=='m'?'m':'ok';return`دور ${N(t)}: ${R[P(t).r][0]}`}return''}
+function nightEnd(){alive().filter(i=>P(i).b&&P(i).r!='c'&&usable(i)).forEach(i=>{let l=targets(i);if(!l.length)return;let r=P(i).r,unk=l.filter(j=>!P(i).k[j]);
+  act(i,r=='m'?pick(i,l):r=='t'||r=='s'?rnd(unk.length?unk:l):rnd(l))});
+ let v=S.night.m,h=v.filter(x=>!x.b),t=v.length?rnd(h.length?h:v).t:null,dead=null;
+ if(t!==null&&t!==S.night.d){let g=S.night.g;dead=g&&g.t===t?g.by:t;if(dead===S.night.d)dead=null}
+ if(dead!==null)P(dead).a=false;S.news=dead===null?'مرّت الليلة بسلام، لم يمت أحد.':`فقدت العائلة ${N(dead)}، وكان ${R[P(dead).r][0]}`;S.p='dawn';beep(dead===null?660:110)}
+function night(){S.p='night';S.day++;S.night={m:[]};S.q=humans();S.i=0;S.show=false;S.msg='';beep(220)}
+function nextHuman(){S.i++;S.show=false;S.msg=''}
+function talk(){S.p='talk';S.order=shuf(alive());S.i=0;S.said=[]}
+function botSay(i){let p=P(i),o=alive().filter(j=>j!==i),found=o.find(j=>p.k[j]=='m'),x=p.r!='m'&&found!==undefined?found:pick(i,o),s=STYLE[p.y];
+ let line=found!==undefined&&p.r!='m'?`لدي معلومة مؤكدة: ${N(x)} من المافيا!`:rnd(s.a).replace('{x}',N(x));
+ S.sus[x]+=found!==undefined&&p.r!='m'?6:s.w/2;return(S.sus[i]>2?rnd(DEF)+' ':'')+line}
+function tally(){let c={};alive().forEach(i=>{let t=P(i).b?pick(i,alive().filter(j=>j!==i)):S.votes[i];if(t>=0)c[t]=(c[t]||0)+1});
+ let e=Object.entries(c).sort((a,b)=>b[1]-a[1]);S.count=e.map(([j,n])=>`${N(j)}: ${n}`);
+ if(e.length&&(e.length<2||e[0][1]>e[1][1])){let x=+e[0][0];P(x).a=false;S.news=`خرج ${N(x)}، وكان ${R[P(x).r][0]}`;beep(150)}else S.news='تعادلت الأصوات، لم يخرج أحد.';S.p='tally'}
+const pass=i=>`<div class="card"><h2>سلّموا الهاتف إلى ${N(i)}</h2>والبقية لا ينظرون 🙈</div>${btn('show','أنا '+N(i),'go')}`;
+function view(){const p=S.p,i=S.q&&S.q[S.i];
+ if(p=='home')return`<h1>🎩 مافيا العائلة</h1><div class="card">المدينة تنام… فمن سيستيقظ؟</div>${btn('setup','لعبة جديدة','go')}${store.get('mfsave')?btn('resume','استكمال اللعبة'):''}${btn('snd','المؤثرات الصوتية: '+(cfg.snd?'مفعّلة':'متوقفة'))}`;
+ if(p=='setup'){let e=problem();return`<h2>اللاعبون الحقيقيون (اسم في كل سطر)</h2><textarea id="names" rows="6">${esc(cfg.names)}</textarea>
+ ${[['bots','اللاعبون الافتراضيون',0,14],['maf','عدد المافيا',1,4]].map(([k,t,a,b])=>`<label>${t}<select data-k="${k}">${Array.from({length:b-a+1},(_,x)=>`<option ${cfg[k]==x+a?'selected':''}>${x+a}</option>`).join('')}</select></label>`).join('')}
+ ${['d','t','g','s'].map(k=>btn('role:'+k,(cfg[k]?'✅ ':'⬜ ')+R[k][0])).join('')}<p id="err">${e}</p>${btn('start','بدء اللعبة','go',e)}${btn('home','رجوع')}`}
+ if(p=='deal'){if(!S.show)return pass(i);let r=P(i).r;return`<div class="card"><h2>${R[r][0]}</h2>${R[r][1]}${r=='m'?'<p>المافيا: '+S.pl.map((q,j)=>q.r=='m'?N(j):'').filter(Boolean).join('، '):''}</div>${btn('dealt','حفظت دوري، أخفِه','go')}`}
+ if(p=='ready')return`<div class="card"><h2>🌙 حلّ الليل</h2>أغمضوا أعينكم. يأتي كل لاعب وحده عند مناداته، ثم يغمض عينيه من جديد.</div>${btn('night','ابدأ الليل','go')}`;
+ if(p=='night'){if(i===undefined)return`<div class="card">المدينة نائمة…</div>${btn('dawn','طلع الفجر','go')}`;if(!S.show)return pass(i);
+  if(S.msg)return`<div class="card">${S.msg}</div>${btn('next','أخفِ الشاشة','go')}`;let r=P(i).r,idle=r=='c'||!usable(i);
+  return`<h2>${R[r][0]}</h2><p>${idle?'لا مهمة لك الليلة. اختر من تشك فيه (للتمويه).':r=='m'?'اختر الضحية':r=='d'?'من تنقذ؟':r=='g'?'من تحمي؟':'من تكشف؟'}</p>${(idle?alive().filter(j=>j!==i):targets(i)).map(j=>btn('act:'+j,N(j))).join('')}`}
+ if(p=='dawn'||p=='tally')return`<div class="card"><h2>${p=='dawn'?'☀️ أصبحت المدينة':'⚖️ نتيجة التصويت'}</h2>${S.news}</div>${p=='tally'?'<p>'+S.count.join(' | '):''}${btn('cont','متابعة','go')}`;
+ if(p=='talk'){let c=S.order[S.i],log=S.said.map(s=>`<div class="say">${s}</div>`).join('');
+  if(c===undefined)return`<h2>انتهى النقاش</h2>${log}${btn('vote','ابدأ التصويت','go')}`;
+  return`<h2>النقاش، اليوم ${S.day}</h2>${log}<div class="card">دور ${N(c)}${P(c).b?' 🤖 ('+STYLE[P(c).y].n+')':''}</div>${P(c).b?btn('bot','استمع','go'):`<div class="bar"></div><p>دافع عن نفسك، ثم اختر من تتهمه:</p>${alive().filter(j=>j!==c).map(j=>btn('accuse:'+j,N(j))).join('')}${btn('accuse:-1','لا أتهم أحداً','go')}`}`}
+ if(p=='vote'){if(i===undefined)return`<div class="card">اكتملت الأصوات</div>${btn('count','أعلن النتيجة','go')}`;if(!S.show)return pass(i);
+  return`<h2>صوتك يا ${N(i)}</h2>${alive().filter(j=>j!==i).map(j=>btn('vt:'+j,N(j))).join('')}${btn('vt:-1','أمتنع')}`}
+ if(p=='end')return`<div class="card"><h2>🏆 فاز ${S.w}</h2></div>${S.pl.map((q,j)=>`<div class="say">${N(j)}: ${R[q.r][0]}</div>`).join('')}${btn('setup','لعبة جديدة','go')}${btn('home','الرئيسية')}`}
+function render(){$.innerHTML=view()+(['home','setup','end'].includes(S.p)?'':btn('home','حفظ وخروج'));if(!['home','setup','end'].includes(S.p))store.set('mfsave',S)}
+function click(a){let[c,v]=a.split(':');v=+v;const i=S.q&&S.q[S.i];
+ if(c=='home')S={p:'home'};else if(c=='setup')S={p:'setup'};
+ else if(c=='resume'){S=store.get('mfsave');S.show=false;S.msg&&nextHuman()}
+ else if(c=='snd')cfg.snd=!cfg.snd;else if(c=='role')cfg[a.slice(5)]=!cfg[a.slice(5)];
+ else if(c=='start'){if(problem())return;start()}
+ else if(c=='show')S.show=true;
+ else if(c=='dealt'){nextHuman();if(S.i>=S.q.length)S.p='ready'}
+ else if(c=='night')night();else if(c=='next')nextHuman();
+ else if(c=='act'){let r=P(i).r;S.msg=r!='c'&&usable(i)?act(i,v):'';if(!S.msg)nextHuman()}
+ else if(c=='dawn')nightEnd();
+ else if(c=='cont'){let w=win();if(w){S.p='end';S.w=w;store.set('mfsave',null);beep(880)}else S.p=='dawn'?talk():S.p='ready'}
+ else if(c=='bot'){let b=S.order[S.i++];S.said.push(`<b>${N(b)}:</b> ${botSay(b)}`)}
+ else if(c=='accuse'){let h=S.order[S.i++];if(v>=0){S.sus[v]+=2;S.said.push(`<b>${N(h)}</b> يتهم ${N(v)}`)}}
+ else if(c=='vote'){S.p='vote';S.q=humans();S.i=0;S.show=false;S.votes={}}
+ else if(c=='vt'){S.votes[i]=v;if(v>=0)S.sus[v]+=.5;nextHuman()}
+ else if(c=='count')tally();
+ store.set('mfcfg',cfg);render()}
+document.onclick=e=>{let b=e.target.closest('[data-a]');if(b&&!b.disabled){click(b.dataset.a);scrollTo(0,0)}};
+document.onchange=e=>{let t=e.target;if(t.id=='names')cfg.names=t.value;else if(t.dataset.k)cfg[t.dataset.k]=+t.value;else return;store.set('mfcfg',cfg);setTimeout(render,150)};
+render();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+</script></html>
